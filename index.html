@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discord- Clone</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .discord-scrollbar::-webkit-scrollbar { width: 4px; }
+        .discord-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .discord-scrollbar::-webkit-scrollbar-thumb { background: #1e1f22; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#1e1f22] text-[#dbdee1] overflow-hidden">
+
+    <div id="app">
+        <div id="landing" class="h-screen flex flex-col items-center justify-center transition-all duration-700">
+            <h1 class="text-5xl font-black text-white mb-8 tracking-tighter">
+                discord<span class="text-[#5865f2]">-</span>
+            </h1>
+            <button onclick="startApp()" class="bg-[#5865f2] hover:bg-[#4752c4] text-white px-10 py-4 rounded-full font-bold text-lg transition-all transform hover:scale-105 shadow-xl">
+                チャットを開始する
+            </button>
+        </div>
+
+        <div id="main-ui" class="hidden h-screen flex animate-in fade-in duration-500">
+            <nav class="w-[72px] bg-[#1e1f22] flex flex-col items-center py-3 gap-2 shrink-0 border-r border-black/20">
+                <div class="w-12 h-12 bg-[#313338] rounded-full hover:rounded-2xl transition-all flex items-center justify-center text-[#5865f2] cursor-pointer mb-2">
+                    <i data-lucide="user-round" class="w-7 h-7"></i>
+                </div>
+                <div class="w-8 h-[2px] bg-[#35363c] mb-2"></div>
+                <div id="server-list" class="flex flex-col gap-2"></div>
+                <button onclick="toggleModal(true)" class="w-12 h-12 rounded-full hover:rounded-2xl bg-[#313338] text-[#23a559] flex items-center justify-center hover:bg-[#23a559] hover:text-white transition-all mt-1">
+                    <i data-lucide="plus"></i>
+                </button>
+            </nav>
+
+            <div class="flex-1 flex flex-col min-w-0 bg-[#313338]">
+                <header class="h-12 border-b border-black/10 flex items-center px-4 justify-between shadow-sm shrink-0">
+                    <div class="flex items-center gap-2 font-bold text-white">
+                        <i data-lucide="hash" class="text-zinc-500 w-5 h-5"></i>
+                        <span id="active-server-name">サーバーを選択</span>
+                    </div>
+                </header>
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 discord-scrollbar">
+                    </div>
+                <form onsubmit="sendMessage(event)" class="p-4">
+                    <input id="message-input" type="text" placeholder="メッセージを送信..." class="w-full bg-[#383a40] rounded-lg px-4 py-3 outline-none text-zinc-200 placeholder-zinc-500 focus:ring-1 focus:ring-[#5865f2] transition">
+                </form>
+            </div>
+
+            <aside class="hidden md:flex w-64 bg-[#2b2d31] p-6 border-l border-black/10 flex-col shrink-0">
+                <h3 class="text-xs font-black text-zinc-400 uppercase mb-4 tracking-widest">Settings</h3>
+                <div class="bg-[#1e1f22] p-4 rounded-xl">
+                    <label class="text-[10px] font-black text-zinc-500 uppercase">Your ID</label>
+                    <input id="my-id-input" onchange="updateMyId(this.value)" value="User_123" class="w-full bg-transparent border-b border-zinc-700 mt-2 pb-1 outline-none text-white text-sm">
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <div id="modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+        <div class="bg-[#313338] p-8 rounded-2xl w-full max-w-md shadow-2xl">
+            <h2 class="text-2xl font-black text-white text-center mb-6">サーバーを作成</h2>
+            <div class="flex justify-center gap-4 mb-6">
+                <button onclick="selectIcon('crown')" class="icon-btn p-3 rounded-xl border-2 border-transparent bg-[#1e1f22] text-zinc-400" id="icon-crown"><i data-lucide="crown"></i></button>
+                <button onclick="selectIcon('rocket')" class="icon-btn p-3 rounded-xl border-2 border-transparent bg-[#1e1f22] text-zinc-400" id="icon-rocket"><i data-lucide="rocket"></i></button>
+                <button onclick="selectIcon('ghost')" class="icon-btn p-3 rounded-xl border-2 border-transparent bg-[#1e1f22] text-zinc-400" id="icon-ghost"><i data-lucide="ghost"></i></button>
+            </div>
+            <input id="server-name-input" type="text" placeholder="サーバー名" class="w-full bg-[#1e1f22] p-4 rounded-xl outline-none mb-6 border-2 border-transparent focus:border-[#5865f2] text-white">
+            <div class="flex gap-4">
+                <button onclick="toggleModal(false)" class="flex-1 text-white hover:underline text-sm">キャンセル</button>
+                <button onclick="createServer()" class="flex-[2] bg-[#5865f2] hover:bg-[#4752c4] text-white py-3 rounded-xl font-bold transition shadow-lg">作成</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- システムの状態 ---
+        let myId = "User_123";
+        let servers = [];
+        let activeServerId = null;
+        let selectedIcon = 'crown';
+
+        // --- 初期化 ---
+        function startApp() {
+            document.getElementById('landing').classList.add('hidden');
+            document.getElementById('main-ui').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function toggleModal(show) {
+            document.getElementById('modal').classList.toggle('hidden', !show);
+        }
+
+        function selectIcon(id) {
+            selectedIcon = id;
+            document.querySelectorAll('.icon-btn').forEach(btn => btn.classList.remove('border-[#5865f2]', 'text-white'));
+            document.getElementById(`icon-${id}`).classList.add('border-[#5865f2]', 'text-white');
+        }
+
+        function updateMyId(val) { myId = val; }
+
+        // --- サーバー作成 ---
+        function createServer() {
+            const name = document.getElementById('server-name-input').value;
+            if(!name) return;
+            const id = 'srv-' + Math.random().toString(36).substr(2, 5);
+            servers.push({ id, name, icon: selectedIcon });
+            renderServers();
+            toggleModal(false);
+            selectServer(id);
+        }
+
+        function renderServers() {
+            const list = document.getElementById('server-list');
+            list.innerHTML = servers.map(s => `
+                <button onclick="selectServer('${s.id}')" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] flex items-center justify-center transition-all hover:bg-[#5865f2] text-white">
+                    <i data-lucide="${s.icon}"></i>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function selectServer(id) {
+            activeServerId = id;
+            const server = servers.find(s => s.id === id);
+            document.getElementById('active-server-name').innerText = server.name;
+        }
+
+        // --- メッセージ送信 ---
+        function sendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('message-input');
+            if(!input.value || !activeServerId) return;
+
+            const isMentioned = input.value.includes(`@${myId}`);
+            const msgHtml = `
+                <div class="flex gap-4 p-2 rounded-lg ${isMentioned ? 'bg-[#403e2b] border-l-4 border-[#f0b232]' : 'hover:bg-black/5'}">
+                    <div class="w-10 h-10 rounded-full bg-[#5865f2] flex items-center justify-center font-bold text-white uppercase">${myId[0]}</div>
+                    <div>
+                        <div class="flex gap-2 items-baseline">
+                            <span class="font-bold text-white text-sm">${myId}</span>
+                            <span class="text-[10px] text-zinc-500">今日 12:00</span>
+                        </div>
+                        <p class="text-zinc-200 text-sm">${input.value}</p>
+                    </div>
+                </div>
+            `;
+            const chat = document.getElementById('chat-messages');
+            chat.innerHTML += msgHtml;
+            input.value = "";
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // 初回アイコン生成
+        selectIcon('crown');
+        lucide.createIcons();
+    </script>
+</body>
+</html>
